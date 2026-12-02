@@ -8,6 +8,9 @@
    riwayat sesi bisa diubah / dihapus / diunduh PDF.
    Status sesi disimpan sebagai draf di perangkat sehingga aman bila
    halaman tertutup sebelum disimpan.
+   v1.8: JENIS daftar hadir — beberapa musyawaroh dengan peserta berbeda.
+   Peserta bisa ikut lebih dari satu jenis (tanpa input dobel); draf, sesi,
+   riwayat & PDF terpisah per jenis.
    ========================================================================== */
 (function () {
   'use strict';
@@ -16,36 +19,58 @@
   const DKEY = 'mp_hadir_draft';
   const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-  function draft() {
-    const d = App.ls.get(DKEY);
-    if (d && d.st) return d;
-    const tempat = (B.set().tempat || [])[0] || '';
-    return { tempat: tempat, tempatLain: '', tanggal: App.today(), st: {} };
+  /** Jenis yang sedang dibuka (diingat di perangkat) */
+  function jenisAktif() {
+    const l = App.jenisHadir();
+    const id = App.ls.get('mp_hadir_jenis');
+    return l.find(j => j.id === id) || l[0];
   }
-  function saveDraft(d) { App.ls.set(DKEY, d); }
+  const dkey = jid => DKEY + ':' + jid;
+  function draft(jid) {
+    let d = App.ls.get(dkey(jid));
+    // draf lama (sebelum v1.8) milik jenis pertama
+    if (!(d && d.st) && jid === App.jenisHadir()[0].id) { d = App.ls.get(DKEY); if (d && d.st) { d.jenis = jid; App.ls.set(dkey(jid), d); App.ls.del(DKEY); } }
+    if (d && d.st) { d.jenis = jid; return d; }
+    const tempat = (B.set().tempat || [])[0] || '';
+    return { jenis: jid, tempat: tempat, tempatLain: '', tanggal: App.today(), st: {} };
+  }
+  function saveDraft(d) { App.ls.set(dkey(d.jenis), d); }
 
   App.route('/admin/hadir', App.admin.page('hadir', 'Daftar Hadir', function (c) {
-    const d = draft();
+    const JL = App.jenisHadir();
+    const J = jenisAktif();
+    const d = draft(J.id);
     const opsi = B.set().tempat || [];
-    const kel = B.kelompok().filter(k => k.aktif);
-    const peserta = B.peserta();
-    const kunci = App.hadirKunci(peserta);
+    const semua = B.peserta();
+    const peserta = semua.filter(p => App.ikutJenis(p, J.id));
+    const kelAktif = B.kelompok().filter(k => k.aktif);
+    // kelompok yang punya peserta di jenis ini (jenis baru tanpa peserta → semua kelompok aktif)
+    const kel = peserta.length ? B.kelompok().filter(k => peserta.some(p => p.kelompokId === k.id)) : kelAktif;
+    const kunci = App.hadirKunci(semua);
+    const lainJ = JL.filter(j => j.id !== J.id);
+    const bisaAmbil = semua.length > peserta.length;
     const anggota = {};   // kunci orang → daftar peserta (lintas kelompok)
     peserta.forEach(p => { const k = kunci(p.id, p.nama); (anggota[k] = anggota[k] || []).push(p); });
-    const ctx = { kunci: kunci, anggota: anggota };
+    const ctx = { kunci: kunci, anggota: anggota, jenis: J };
     // buang status untuk peserta yang sudah tidak ada
     Object.keys(d.st).forEach(id => { if (!peserta.some(p => p.id === id)) delete d.st[id]; });
 
     c.innerHTML =
-      '<div class="page-head"><div><span class="badge ok" style="margin-bottom:6px">MODUL PRESENSI</span><h1>Daftar Hadir Musyawaroh</h1><p>Isi kehadiran pengurus, lalu simpan sesi. Riwayat lama tidak pernah ditimpa.</p></div>' +
+      '<div class="page-head"><div><span class="badge ok" style="margin-bottom:6px">MODUL PRESENSI</span><h1>' + esc(App.judulHadir(J.nama)) + '</h1><p>Isi kehadiran pengurus, lalu simpan sesi. Riwayat lama tidak pernah ditimpa.</p></div>' +
       '<div class="actions"><button class="btn btn-soft btn-sm" data-sinkron>' + icon('refresh') + ' Sinkron Nama</button><button class="btn btn-soft btn-sm" data-riwayat>' + icon('clock') + ' Riwayat Sesi</button></div></div>' +
+      '<div class="jenis-bar"><span class="jl">' + icon('grid', 'sm') + ' Jenis musyawaroh</span><div class="jenis-seg" role="tablist">' + JL.map(j => {
+        const n = semua.filter(p => App.ikutJenis(p, j.id)).length;
+        return '<button role="tab" class="' + (j.id === J.id ? 'on' : '') + '" data-jenis="' + esc(j.id) + '" aria-selected="' + (j.id === J.id) + '">' + esc(j.nama) + ' <span class="cnt">' + n + '</span></button>';
+      }).join('') + '</div><a class="btn btn-ghost btn-xs" href="#/admin/pengaturan" data-keljenis>' + icon('settings', 'sm') + ' Kelola jenis</a></div>' +
       '<section class="card"><div class="card-head"><div class="row"><span class="ico-tile sm">' + icon('calendar') + '</span><div><div class="card-title">Informasi Sesi Musyawaroh</div><div class="card-sub">Tempat & tanggal sesi yang sedang berjalan</div></div></div><span class="badge ok">' + icon('cloudCheck', 'sm') + ' Draf otomatis</span></div>' +
       '<div class="fields"><div class="field"><label>Tempat <span class="req">*</span></label><select class="select tinted" data-tempat>' + opsi.map(t => '<option' + (t === d.tempat ? ' selected' : '') + '>' + esc(t) + '</option>').join('') +
       '<option value="__lain"' + (d.tempat === '__lain' || !opsi.length ? ' selected' : '') + '>Lainnya…</option></select></div>' +
       '<div class="field"><label>Tanggal <span class="req">*</span></label><input class="input tinted" type="date" data-tgl value="' + esc(d.tanggal) + '"></div></div>' +
       '<div class="field ' + (d.tempat === '__lain' || !opsi.length ? '' : 'hidden') + '" style="margin-top:12px"><label>Nama tempat</label><input class="input" data-lain value="' + esc(d.tempatLain || '') + '" placeholder="Tulis nama tempat"></div></section>' +
 
-      '<div class="row between" style="margin:20px 0 10px"><div class="card-title">' + icon('users') + ' Daftar Kehadiran Peserta</div><span class="muted" style="font-size:13px">Total: ' + peserta.length + ' terdaftar</span></div>' +
+      '<div class="row between wrap" style="margin:20px 0 10px;gap:8px"><div class="card-title">' + icon('users') + ' Peserta ' + esc(J.nama) + '</div><span class="row" style="gap:8px"><span class="muted" style="font-size:13px">Total: ' + peserta.length + ' terdaftar</span>' +
+        (bisaAmbil ? '<button class="btn btn-soft btn-xs" data-ambil>' + icon('userPlus', 'sm') + ' Ambil dari peserta lain</button>' : '') + '</span></div>' +
+      (!peserta.length ? '<div class="notice" style="margin-bottom:12px">' + icon('info') + '<div><strong>Belum ada peserta untuk ' + esc(J.nama) + '.</strong> Tambahkan peserta baru, atau ' + (bisaAmbil ? 'klik <b>Ambil dari peserta lain</b> untuk memilih pengurus yang juga ikut musyawaroh ini.' : 'isi dulu daftar pengurus.') + '</div></div>' : '') +
       '<div class="stack" data-groups>' + kel.map(k => {
         const ps = peserta.filter(p => p.kelompokId === k.id).sort((a, b) => a.urutan - b.urutan);
         return '<section class="card hadir-group"><div class="gh"><div class="grow"><b>' + esc(k.nama) + '</b><div class="muted" style="font-size:12.5px">' + ps.length + ' pengurus</div></div>' +
@@ -63,10 +88,13 @@
     q('[data-tgl]').onchange = e => { d.tanggal = e.target.value; persist(); };
     const lain = q('[data-lain]');
     if (lain) lain.oninput = () => { d.tempatLain = lain.value; persist(); };
-    q('[data-riwayat]').onclick = riwayat;
+    q('[data-riwayat]').onclick = () => riwayat(J.id);
     q('[data-sinkron]').onclick = () => modalSinkron();
-    q('[data-add]').onclick = () => modalPeserta(null, kel[0] && kel[0].id);
-    c.querySelectorAll('[data-addk]').forEach(b => { b.onclick = () => modalPeserta(null, b.getAttribute('data-addk')); });
+    q('[data-add]').onclick = () => modalPeserta(null, (kel[0] || kelAktif[0] || {}).id, J);
+    c.querySelectorAll('[data-jenis]').forEach(b => { b.onclick = () => { App.ls.set('mp_hadir_jenis', b.getAttribute('data-jenis')); App.render(); }; });
+    q('[data-keljenis]').onclick = () => App.ls.set('mp_set_tab', 'jenis');
+    if (q('[data-ambil]')) q('[data-ambil]').onclick = () => modalAmbil(J);
+    c.querySelectorAll('[data-addk]').forEach(b => { b.onclick = () => modalPeserta(null, b.getAttribute('data-addk'), J); });
 
     const paintSum = () => {
       const h = drawSum(q('[data-sum]'), d, peserta, kunci);
@@ -96,14 +124,14 @@
       });
       const ket = row.querySelector('[data-ket]');
       ket.oninput = () => { d.st[id] = Object.assign(d.st[id] || {}, { ket: ket.value }); persist(); };
-      row.querySelector('[data-edit]').onclick = () => modalPeserta(p);
+      row.querySelector('[data-edit]').onclick = () => modalPeserta(p, null, J);
     });
     paintSum();
 
     q('[data-sum]').addEventListener('click', e => {
       const t = e.target.closest('[data-save],[data-reset]');
       if (!t) return;
-      if (t.hasAttribute('data-save')) simpanSesi(d, peserta, kel, kunci);
+      if (t.hasAttribute('data-save')) simpanSesi(d, peserta, kel, kunci, J);
       else resetSesi(d);
     });
 
@@ -133,11 +161,17 @@
     const lain = grup.filter(x => x.id !== p.id);
     const kn = id => { const k = B.kelompokById(id); return k ? k.nama : '?'; };
     return '<div class="hadir-row" data-id="' + esc(p.id) + '"><span class="drag" title="Tarik untuk mengurutkan">' + icon('grip', 'sm') + '</span><span class="no num">' + (i + 1) + '</span>' +
-      '<div class="who"><b>' + esc(p.nama) + (lain.length ? '<span class="sync-pill" title="' + esc('Orang yang sama: ' + lain.map(x => x.nama + ' (' + kn(x.kelompokId) + ')').join(', ') + ' — status ikut tersinkron & dihitung 1 orang') + '">' + icon('refresh', 'sm') + ' Tersinkron' + (lain.some(x => norm(x.nama) !== norm(p.nama)) ? ' manual' : '') + '</span>' : '') + '</b><small>' + esc(p.dapuan || '—') + '</small></div>' +
+      '<div class="who"><b>' + esc(p.nama) + (lain.length ? '<span class="sync-pill" title="' + esc('Orang yang sama: ' + lain.map(x => x.nama + ' (' + kn(x.kelompokId) + ')').join(', ') + ' — status ikut tersinkron & dihitung 1 orang') + '">' + icon('refresh', 'sm') + ' Tersinkron' + (lain.some(x => norm(x.nama) !== norm(p.nama)) ? ' manual' : '') + '</span>' : '') + '</b><small>' + esc(p.dapuan || '—') + jenisLain(p, ctx.jenis) + '</small></div>' +
       '<div class="ctl"><button class="st-btn hadir ' + (st.s === 'Hadir' ? 'on' : '') + '" data-st="Hadir">' + icon('checkCircle', 'sm') + '<span data-lbl>' + (st.s === 'Hadir' && st.auto ? 'Hadir (Otomatis)' : 'Hadir') + '</span></button>' +
       '<button class="st-btn izin ' + (st.s === 'Izin' ? 'on' : '') + '" data-st="Izin">' + icon('flag', 'sm') + 'Izin</button>' +
       '<button class="icon-btn" data-edit title="Ubah peserta" style="width:38px;height:38px">' + icon('edit', 'sm') + '</button></div>' +
       '<div class="ket"><input class="input" data-ket value="' + esc(st.ket || '') + '" placeholder="Keterangan (opsional)"></div></div>';
+  }
+
+  /** Penanda kecil bila peserta juga ikut jenis musyawaroh lain */
+  function jenisLain(p, J) {
+    const lain = App.pesertaJenis(p).filter(id => !J || id !== J.id).map(id => App.jenisById(id)).filter(Boolean);
+    return lain.length ? ' <span class="jenis-pill" title="Juga peserta ' + esc(lain.map(j => j.nama).join(', ')) + '">+ ' + esc(lain.map(j => j.nama).join(', ')) + '</span>' : '';
   }
 
   function paintRow(r, st) {
@@ -179,14 +213,14 @@
     App.render();
   }
 
-  async function simpanSesi(d, peserta, kel, kunci) {
+  async function simpanSesi(d, peserta, kel, kunci, J) {
     const tempat = d.tempat === '__lain' ? (d.tempatLain || '').trim() : d.tempat;
     if (!tempat) { App.toast('Isi tempat musyawaroh terlebih dahulu.', 'warn'); return; }
     if (!d.tanggal) { App.toast('Isi tanggal musyawaroh terlebih dahulu.', 'warn'); return; }
     if (!peserta.length) { App.toast('Belum ada peserta.', 'warn'); return; }
     const h = hitung(d, peserta, kunci);
     const ok = await App.confirm({
-      title: 'Simpan sesi ini?',
+      title: 'Simpan sesi ' + J.nama + '?',
       html: '<b>' + esc(App.fmtTanggal(d.tanggal)) + ' — ' + esc(tempat) + '</b><br>Hadir <b>' + h.hadir + '</b> · Izin <b>' + h.izin + '</b> · Belum konfirmasi <b>' + (h.total - h.hadir - h.izin) + '</b> dari ' + h.total + ' orang (<b>' + App.fmtPct(h.persen) + '</b>).<br><span class="muted" style="font-size:13px">Setelah disimpan, form direset untuk sesi berikutnya.</span>',
       ok: 'Simpan Sesi',
     });
@@ -199,36 +233,42 @@
       });
     });
     const sesiId = App.uuid();
-    Store.mutate('simpanKehadiran', { sesiId: sesiId, tempat: tempat, tanggal: d.tanggal, rows: rows }, data => {
+    Store.mutate('simpanKehadiran', { sesiId: sesiId, jenis: J.id, jenisNama: J.nama, tempat: tempat, tanggal: d.tanggal, rows: rows }, data => {
       data.riwayatHadir = data.riwayatHadir || [];
-      data.riwayatHadir.unshift({ sesiId: sesiId, tanggal: d.tanggal, tempat: tempat, waktu: new Date().toISOString(), hadir: h.hadir, izin: h.izin, total: h.total, persen: h.persen,
+      data.riwayatHadir.unshift({ sesiId: sesiId, jenis: J.id, jenisNama: J.nama, tanggal: d.tanggal, tempat: tempat, waktu: new Date().toISOString(), hadir: h.hadir, izin: h.izin, total: h.total, persen: h.persen,
         kelompok: Object.keys(h.kel).map(k => ({ id: k, nama: (B.kelompokById(k) || {}).nama || '', n: h.kel[k].n, h: h.kel[k].h })) });
       data.kelompokBerhadir = Array.from(new Set((data.kelompokBerhadir || []).concat(rows.map(r => r.kelompokId))));
     }, { label: 'Simpan sesi kehadiran' });
     d.st = {};
     saveDraft(d);
-    App.toast('Sesi kehadiran tersimpan. Form direset.');
+    App.toast('Sesi ' + J.nama + ' tersimpan. Form direset.');
     App.render();
   }
 
   // ───────────────────────── Riwayat sesi: unduh PDF, ubah, hapus (v1.6) ─────────────────────────
-  function riwayat() {
-    const m = App.modal({ title: 'Riwayat Sesi Kehadiran', sub: 'Sesi tersimpan (terbaru di atas) · unduh PDF, ubah, atau hapus', wide: true, body: '<div data-r></div>' });
+  function riwayat(jid) {
+    const JL = App.jenisHadir();
+    let filter = jid || '';
+    const m = App.modal({ title: 'Riwayat Sesi Kehadiran', sub: 'Sesi tersimpan (terbaru di atas) · unduh PDF, ubah, atau hapus', wide: true,
+      body: (JL.length > 1 ? '<div class="chips jenis-filter" data-f>' + [['', 'Semua jenis']].concat(JL.map(j => [j.id, j.nama])).map(x => '<button class="chip" data-fj="' + esc(x[0]) + '">' + esc(x[1]) + '</button>').join('') + '</div>' : '') + '<div data-r></div>' });
+    m.el.querySelectorAll('[data-fj]').forEach(b => { b.onclick = () => { filter = b.getAttribute('data-fj'); gambar(); }; });
     const gambar = () => {
-      const list = (Store.data && Store.data.riwayatHadir) || [];
+      m.el.querySelectorAll('[data-fj]').forEach(b => b.classList.toggle('on', b.getAttribute('data-fj') === filter));
+      const semua = (Store.data && Store.data.riwayatHadir) || [];
+      const list = filter ? semua.filter(s => App.sesiJenis(s) === filter) : semua;
       const box = m.el.querySelector('[data-r]');
       if (!box) return;
       box.innerHTML = list.length ? list.map(s => {
         const p = s.persen !== undefined ? s.persen : (s.total ? Math.round(1000 * s.hadir / s.total) / 10 : 0);
-        return '<div class="sesi-item riw"><span class="ico-tile sm">' + icon('calCheck') + '</span><div class="grow"><b>' + esc(App.fmtTanggal(s.tanggal)) + '</b> — ' + esc(s.tempat) +
+        return '<div class="sesi-item riw"><span class="ico-tile sm">' + icon('calCheck') + '</span><div class="grow">' + (JL.length > 1 ? '<span class="jenis-pill on">' + esc(App.sesiJenisNama(s)) + '</span> ' : '') + '<b>' + esc(App.fmtTanggal(s.tanggal)) + '</b> — ' + esc(s.tempat) +
           '<div class="meta">Disimpan ' + esc(App.fmtWaktu(s.waktu)) + ' · <b class="num">' + s.hadir + '/' + s.total + '</b> orang hadir · izin ' + (s.izin || 0) + '</div>' +
           (s.kelompok && s.kelompok.length ? '<div class="riw-kel">' + s.kelompok.map(k => '<span title="' + esc(k.nama) + ': ' + k.h + ' dari ' + k.n + ' hadir">' + esc(k.nama) + ' <b>' + App.fmtPct(k.n ? 100 * k.h / k.n : 0) + '</b></span>').join('') + '</div>' : '') + '</div>' +
           '<span class="badge ok num riw-p">' + App.fmtPct(p) + '</span>' +
           '<div class="riw-act"><button class="btn btn-soft btn-xs" data-pdf="' + esc(s.sesiId) + '">' + icon('download', 'sm') + ' PDF</button>' +
           '<button class="btn btn-soft btn-xs" data-ubah="' + esc(s.sesiId) + '">' + icon('edit', 'sm') + ' Ubah</button>' +
           '<button class="btn btn-ghost btn-xs" data-hapus="' + esc(s.sesiId) + '" style="color:var(--err)">' + icon('trash', 'sm') + ' Hapus</button></div></div>';
-      }).join('') : '<div class="empty">Belum ada sesi yang disimpan.</div>';
-      const cari = id => list.find(x => x.sesiId === id);
+      }).join('') : '<div class="empty">' + (filter ? 'Belum ada sesi ' + esc((App.jenisById(filter) || {}).nama || '') + ' yang disimpan.' : 'Belum ada sesi yang disimpan.') + '</div>';
+      const cari = id => semua.find(x => x.sesiId === id);
       box.querySelectorAll('[data-pdf]').forEach(b => { b.onclick = e => App.pdf.run(e.currentTarget, async () => { const ss = await App.hadirAmbil([b.getAttribute('data-pdf')]); if (!ss.length) throw new Error('Sesi tidak ditemukan.'); await App.pdf.hadir(ss); }); });
       box.querySelectorAll('[data-ubah]').forEach(b => { b.onclick = () => ubahSesi(cari(b.getAttribute('data-ubah')), gambar); });
       box.querySelectorAll('[data-hapus]').forEach(b => { b.onclick = () => hapusSesi(cari(b.getAttribute('data-hapus')), gambar); });
@@ -264,7 +304,8 @@
     const opsi = B.set().tempat || [];
     const m = App.modal({
       title: 'Ubah Sesi Kehadiran', wide: true,
-      body: '<div class="fields"><div class="field"><label>Tanggal</label><input class="input" type="date" data-tgl value="' + esc(sesi.tanggal) + '"></div>' +
+      body: (App.jenisHadir().length > 1 ? '<div class="field"><label>Jenis musyawaroh</label><select class="select" data-jen>' + App.jenisHadir().map(j => '<option value="' + esc(j.id) + '"' + (j.id === App.sesiJenis(sesi) ? ' selected' : '') + '>' + esc(j.nama) + '</option>').join('') + '</select></div>' : '') +
+        '<div class="fields"><div class="field"><label>Tanggal</label><input class="input" type="date" data-tgl value="' + esc(sesi.tanggal) + '"></div>' +
         '<div class="field"><label>Tempat</label><input class="input" data-tmp list="dl-tmp" value="' + esc(sesi.tempat) + '"><datalist id="dl-tmp">' + opsi.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist></div></div>' +
         '<div class="hadir-edit" data-rows>' + kelIds.map(kid => '<div class="he-kel"><div class="he-h"><b>' + esc(namaK(kid)) + '</b><span class="muted" data-hp="' + esc(kid) + '"></span></div>' +
           rows.filter(r => r.kelompokId === kid).sort((a, b) => a.no - b.no).map(r => '<div class="he-row" data-id="' + esc(r.id) + '"><span class="no num">' + (r.no || '') + '</span><div class="who"><b>' + esc(r.nama) + '</b><small>' + esc(r.dapuan || '—') + '</small></div>' +
@@ -301,12 +342,15 @@
       const tanggal = q('[data-tgl]').value, tempat = q('[data-tmp]').value.trim();
       if (!tanggal || !tempat) { App.toast('Tanggal dan tempat wajib diisi.', 'warn'); return; }
       const h = App.hadirRingkas(rows, kunci);
-      Store.mutate('ubahKehadiran', { sesiId: sesi.sesiId, tanggal: tanggal, tempat: tempat, rows: rows.map(r => ({ id: r.id, status: r.status, keterangan: r.ket, otomatis: !!r.otomatis })) }, data => {
+      const jEl = q('[data-jen]');
+      const jen = jEl ? jEl.value : App.sesiJenis(sesi);
+      const jenNama = (App.jenisById(jen) || {}).nama || '';
+      Store.mutate('ubahKehadiran', { sesiId: sesi.sesiId, jenis: jen, jenisNama: jenNama, tanggal: tanggal, tempat: tempat, rows: rows.map(r => ({ id: r.id, status: r.status, keterangan: r.ket, otomatis: !!r.otomatis })) }, data => {
         const x = (data.riwayatHadir || []).find(y => y.sesiId === sesi.sesiId);
-        if (x) Object.assign(x, { tanggal: tanggal, tempat: tempat, hadir: h.hadir, izin: h.izin, total: h.total, persen: h.persen,
+        if (x) Object.assign(x, { jenis: jen, jenisNama: jenNama, tanggal: tanggal, tempat: tempat, hadir: h.hadir, izin: h.izin, total: h.total, persen: h.persen,
           kelompok: Object.keys(h.kel).map(k => ({ id: k, nama: namaK(k), n: h.kel[k].n, h: h.kel[k].h })) });
       }, { label: 'Ubah sesi kehadiran' });
-      App.hadirSimpanLokal(Object.assign({}, sesi, { tanggal: tanggal, tempat: tempat, rows: rows.map(r => Object.assign({}, r, { status: r.status === 'Hadir' || r.status === 'Izin' ? r.status : 'Belum Konfirmasi' })) }));
+      App.hadirSimpanLokal(Object.assign({}, sesi, { jenis: jen, jenisNama: jenNama, tanggal: tanggal, tempat: tempat, rows: rows.map(r => Object.assign({}, r, { status: r.status === 'Hadir' || r.status === 'Izin' ? r.status : 'Belum Konfirmasi' })) }));
       m.close(true);
       App.toast('Sesi kehadiran diperbarui.');
       if (done) done();
@@ -386,8 +430,41 @@
     return prev[b.length];
   }
 
-  function modalPeserta(p, defKel) {
+  // ───────────────────────── Ambil peserta dari jenis lain (v1.8) ─────────────────────────
+  /** Pilih pengurus yang sudah terdaftar (di jenis lain) agar juga ikut jenis J — tanpa input dobel */
+  function modalAmbil(J) {
+    const calon = B.peserta().filter(p => !App.ikutJenis(p, J.id));
+    const kel = B.kelompok().filter(k => calon.some(p => p.kelompokId === k.id));
+    const m = App.modal({
+      title: 'Ambil peserta untuk ' + J.nama, wide: true,
+      sub: 'Centang pengurus yang juga ikut ' + J.nama + '. Mereka tetap terdaftar di musyawaroh sebelumnya.',
+      body: '<div class="row between" style="margin-bottom:8px"><span class="muted" style="font-size:13px" data-n></span><span><button class="btn btn-ghost btn-xs" data-all>Pilih Semua</button><button class="btn btn-ghost btn-xs" data-none>Kosongkan</button></span></div>' +
+        '<div class="ambil-list">' + kel.map(k => '<div class="ambil-kel"><label class="ambil-h"><input type="checkbox" data-kk="' + esc(k.id) + '"> <b>' + esc(k.nama) + '</b></label>' +
+          calon.filter(p => p.kelompokId === k.id).sort((a, b) => a.urutan - b.urutan).map(p => '<label class="sesi-item check" style="display:flex"><input type="checkbox" data-pid="' + esc(p.id) + '" data-pk="' + esc(k.id) + '"><span><b>' + esc(p.nama) + '</b> <span class="muted">' + esc(p.dapuan || '—') + '</span>' + jenisLain(p, null) + '</span></label>').join('') + '</div>').join('') + '</div>',
+      foot: '<button class="btn btn-soft" data-x>Batal</button><button class="btn btn-primary" data-save>' + icon('userPlus') + ' Tambahkan ke ' + esc(J.nama) + '</button>',
+    });
+    const cbs = () => Array.from(m.el.querySelectorAll('[data-pid]'));
+    const hitungN = () => { m.el.querySelector('[data-n]').textContent = cbs().filter(x => x.checked).length + ' dari ' + cbs().length + ' dipilih'; };
+    m.el.querySelectorAll('[data-kk]').forEach(b => { b.onchange = () => { cbs().filter(x => x.getAttribute('data-pk') === b.getAttribute('data-kk')).forEach(x => { x.checked = b.checked; }); hitungN(); }; });
+    cbs().forEach(x => { x.onchange = hitungN; });
+    m.el.querySelector('[data-all]').onclick = () => { cbs().forEach(x => { x.checked = true; }); hitungN(); };
+    m.el.querySelector('[data-none]').onclick = () => { cbs().forEach(x => { x.checked = false; }); hitungN(); };
+    hitungN();
+    m.el.querySelector('[data-save]').onclick = () => {
+      const ids = cbs().filter(x => x.checked).map(x => x.getAttribute('data-pid'));
+      if (!ids.length) { App.toast('Pilih minimal satu peserta.', 'warn'); return; }
+      const items = ids.map(id => { const p = calon.find(x => x.id === id); return { id: id, jenis: App.pesertaJenis(p).concat(J.id).join(',') }; });
+      Store.mutate('pesertaJenis', { items: items }, data => { items.forEach(it => { const x = data.peserta.find(y => y.id === it.id); if (x) x.jenis = it.jenis; }); }, { label: 'Peserta ' + J.nama });
+      m.close(true);
+      App.toast(ids.length + ' peserta ditambahkan ke ' + J.nama + '.');
+    };
+  }
+
+  function modalPeserta(p, defKel, J) {
     const baru = !p;
+    const JL = App.jenisHadir();
+    J = J || JL[0];
+    const jenisP = baru ? [J.id] : App.pesertaJenis(p);
     const kel = B.kelompok().filter(k => k.aktif || (p && k.id === p.kelompokId));
     const st = { kid: p ? p.kelompokId : (defKel || (kel[0] && kel[0].id)), dapuan: p ? p.dapuan : '', nama: p ? p.nama : '' };
     const allNames = Array.from(new Set(B.peserta().map(x => x.nama))).sort();
@@ -396,8 +473,9 @@
       body: '<div class="field"><label>Kelompok pengurus</label><select class="select" data-k>' + kel.map(k => '<option value="' + esc(k.id) + '"' + (k.id === st.kid ? ' selected' : '') + '>' + esc(k.nama) + '</option>').join('') + '</select></div>' +
         '<div class="field"><label>Dapuan / Jabatan</label><select class="select" data-d></select><input class="input hidden" data-dl placeholder="Tulis dapuan" style="margin-top:8px"></div>' +
         '<div class="field"><label>Nama peserta <span class="req">*</span></label><input class="input" data-n list="dl-nama" value="' + esc(st.nama) + '" placeholder="Nama lengkap" autofocus><datalist id="dl-nama">' + allNames.map(n => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
-        '<div class="help">' + icon('info', 'sm') + 'Nama yang sama di kelompok lain otomatis ikut tersinkron saat diisi Hadir/Izin.</div></div>',
-      foot: (baru ? '' : '<button class="btn btn-danger" data-del style="margin-right:auto">' + icon('trash') + ' Hapus</button>') + '<button class="btn btn-soft" data-x>Batal</button><button class="btn btn-primary" data-save>' + icon('save') + ' Simpan</button>',
+        '<div class="help">' + icon('info', 'sm') + 'Nama yang sama di kelompok lain otomatis ikut tersinkron saat diisi Hadir/Izin.</div></div>' +
+        (JL.length > 1 ? '<div class="field"><label>Ikut musyawaroh</label><div class="jenis-cek">' + JL.map(j => '<label class="check-row"><input type="checkbox" data-jc value="' + esc(j.id) + '"' + (jenisP.indexOf(j.id) >= 0 ? ' checked' : '') + '> ' + esc(j.nama) + '</label>').join('') + '</div><div class="help">' + icon('info', 'sm') + 'Centang lebih dari satu bila orangnya ikut beberapa musyawaroh — cukup didaftarkan sekali.</div></div>' : ''),
+      foot: (baru ? '' : '<button class="btn btn-danger" data-del style="margin-right:auto">' + icon('trash') + (jenisP.length > 1 ? ' Keluarkan' : ' Hapus') + '</button>') + '<button class="btn btn-soft" data-x>Batal</button><button class="btn btn-primary" data-save>' + icon('save') + ' Simpan</button>',
     });
     const q = s => m.el.querySelector(s);
     const fillDap = () => {
@@ -417,14 +495,17 @@
       if (!nama) { q('[data-n]').closest('.field').classList.add('invalid'); q('[data-n]').focus(); return; }
       const kid = q('[data-k]').value;
       const dap = (st.dapuan || '').trim();
+      const jcs = Array.from(m.el.querySelectorAll('[data-jc]'));
+      const jenis = jcs.length ? jcs.filter(x => x.checked).map(x => x.value).join(',') : jenisP.join(',');
+      if (!jenis) { App.toast('Centang minimal satu musyawaroh yang diikuti.', 'warn'); return; }
       if (baru) {
         const id = App.uuid();
         const urut = B.peserta().filter(x => x.kelompokId === kid).reduce((mx, x) => Math.max(mx, x.urutan), 0) + 1;
-        Store.mutate('pesertaAdd', { id: id, kelompokId: kid, dapuan: dap, nama: nama, urutan: urut }, d => { d.peserta.push({ id: id, kelompokId: kid, dapuan: dap, nama: nama, urutan: urut }); }, { label: 'Tambah peserta' });
+        Store.mutate('pesertaAdd', { id: id, kelompokId: kid, dapuan: dap, nama: nama, urutan: urut, jenis: jenis }, d => { d.peserta.push({ id: id, kelompokId: kid, dapuan: dap, nama: nama, urutan: urut, jenis: jenis, sinkron: '' }); }, { label: 'Tambah peserta' });
         App.toast(nama + ' ditambahkan.');
       } else {
-        Store.mutate('pesertaUpdate', { id: p.id, kelompokId: kid, dapuan: dap, nama: nama }, d => {
-          const x = d.peserta.find(y => y.id === p.id); if (x) Object.assign(x, { kelompokId: kid, dapuan: dap, nama: nama });
+        Store.mutate('pesertaUpdate', { id: p.id, kelompokId: kid, dapuan: dap, nama: nama, jenis: jenis }, d => {
+          const x = d.peserta.find(y => y.id === p.id); if (x) Object.assign(x, { kelompokId: kid, dapuan: dap, nama: nama, jenis: jenis });
         }, { label: 'Ubah peserta' });
         App.toast('Data peserta diperbarui.');
       }
@@ -432,12 +513,23 @@
     };
     if (!baru) {
       q('[data-del]').onclick = async () => {
+        if (jenisP.length > 1 && jenisP.indexOf(J.id) >= 0) {
+          // ikut beberapa musyawaroh → cukup dikeluarkan dari jenis yang sedang dibuka
+          const sisa = jenisP.filter(x => x !== J.id).join(',');
+          const ok1 = await App.confirm({ title: 'Keluarkan ' + p.nama + ' dari ' + J.nama + '?', message: p.nama + ' juga peserta ' + jenisP.filter(x => x !== J.id).map(x => (App.jenisById(x) || {}).nama).join(', ') + ', jadi hanya dikeluarkan dari ' + J.nama + '. Riwayat kehadiran lama tetap tersimpan.', ok: 'Keluarkan', danger: true });
+          if (!ok1) return;
+          m.close(true);
+          Store.mutate('pesertaJenis', { items: [{ id: p.id, jenis: sisa }] }, d => { const x = d.peserta.find(y => y.id === p.id); if (x) x.jenis = sisa; }, { label: 'Keluarkan peserta' });
+          const dd = App.ls.get(dkey(J.id));
+          if (dd && dd.st) { delete dd.st[p.id]; App.ls.set(dkey(J.id), dd); }
+          App.toast(p.nama + ' dikeluarkan dari ' + J.nama + '.');
+          return;
+        }
         const ok = await App.confirm({ title: 'Hapus ' + p.nama + '?', message: 'Peserta dihapus dari daftar. Riwayat kehadiran lama tetap tersimpan.', ok: 'Hapus', danger: true });
         if (!ok) return;
         m.close(true);
         Store.mutate('pesertaDelete', { id: p.id }, d => { d.peserta = d.peserta.filter(x => x.id !== p.id); }, { label: 'Hapus peserta' });
-        const dd = App.ls.get(DKEY);
-        if (dd && dd.st) { delete dd.st[p.id]; saveDraft(dd); }
+        App.jenisHadir().forEach(j => { const dd = App.ls.get(dkey(j.id)); if (dd && dd.st) { delete dd.st[p.id]; App.ls.set(dkey(j.id), dd); } });
         App.toast('Peserta dihapus.');
       };
     }

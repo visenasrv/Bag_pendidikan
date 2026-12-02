@@ -41,7 +41,7 @@
           '<a class="nav-item" href="#/" data-home style="justify-content:center" title="Tampilan Utama">' + icon('home') + '<span>Tampilan Utama</span></a>' +
           '<button class="nav-item" data-pwa-install hidden style="justify-content:center" title="Instal Aplikasi">' + icon('download') + '<span>Instal Aplikasi</span></button>' +
           '<button class="nav-item" data-logout style="justify-content:center" title="Keluar">' + icon('logout') + '<span>Keluar</span></button>' +
-          '<div class="ver">v1.7.3 · Sangatta Selatan</div></div></aside>' +
+          '<div class="ver">v1.8.0 · Sangatta Selatan</div></div></aside>' +
           '<div class="adm-main"><header class="adm-top">' +
           '<div class="mobile-brand">' + App.logo.html('kiri').replace('logo-circle', 'logo-circle sm') + '</div>' +
           '<div class="crumb"><span class="hide-m">' + icon('landmark', 'sm') + '</span><span class="hide-m">Administrasi Pendidikan</span><span class="hide-m">/</span><b data-title></b></div>' +
@@ -680,7 +680,7 @@
       '<section class="card pdf-card accent"><span class="ico-tile">' + icon('book') + '</span><div><b>Gabungan Laporan + Notulen</b><p class="muted" style="font-size:13px">Notulen di halaman awal, lalu rincian laporan per kelompok, dan daftar hadir di lembar terakhir.</p></div>' +
       '<button class="btn btn-deep" data-go3>' + icon('download') + ' Unduh Laporan & Notulen</button></section>' +
       '<section class="card pdf-card"><span class="ico-tile">' + icon('calCheck') + '</span><div><b>Daftar Hadir Musyawaroh</b><p class="muted" style="font-size:13px">Per kelompok lengkap dengan status, keterangan & persentase kehadiran.</p></div>' +
-      '<select class="select" data-h4>' + (riwayatH().length ? riwayatH().map(x => '<option value="' + esc(x.sesiId) + '">' + esc(App.fmtTanggal(x.tanggal)) + ' — ' + esc(x.tempat) + '</option>').join('') : '<option value="">Belum ada sesi kehadiran</option>') + '</select>' +
+      '<select class="select" data-h4>' + (riwayatH().length ? riwayatH().map(x => '<option value="' + esc(x.sesiId) + '">' + jenisLbl(x) + esc(App.fmtTanggal(x.tanggal)) + ' — ' + esc(x.tempat) + '</option>').join('') : '<option value="">Belum ada sesi kehadiran</option>') + '</select>' +
       '<button class="btn btn-primary" data-go4>' + icon('download') + ' Unduh Daftar Hadir</button></section></div>';
     const q = s => c.querySelector(s);
     const fillK = () => {
@@ -716,6 +716,8 @@
   }));
 
   const riwayatH = () => (Store.data && Store.data.riwayatHadir) || [];
+  /** v1.8: awalan nama jenis musyawaroh (hanya bila jenisnya lebih dari satu) */
+  const jenisLbl = (x, html) => (App.jenisHadir().length > 1 ? (html ? '<span class="jenis-pill on">' + esc(App.sesiJenisNama(x)) + '</span> ' : esc(App.sesiJenisNama(x)) + ' · ') : '');
 
   /** Pilihan sesi notulen untuk baris "Tanggal : … Tempat : …" di kop PDF */
   function kopPick(n) {
@@ -735,7 +737,7 @@
         '<div class="row between" style="margin-top:18px"><span class="label" style="margin:0">Notulen yang disertakan</span><span><button class="btn btn-ghost btn-xs" data-all>Pilih Semua</button><button class="btn btn-ghost btn-xs" data-none>Kosongkan</button></span></div>' +
         '<div style="max-height:240px;overflow:auto;margin-top:8px" data-ns>' + (all.length ? all.map(s => '<label class="sesi-item check" style="display:flex"><input type="checkbox" value="' + esc(s.sesiId) + '" ' + (pre(s) ? 'checked' : '') + '><span><b>' + esc(App.fmtTanggal(s.tanggal)) + '</b> — ' + esc(s.tempat) + ' <span class="muted">(' + esc(App.notulenInfo(s)) + ')</span></span></label>').join('') : '<div class="empty">Belum ada notulen.</div>') + '</div>' +
         '<div class="row between" style="margin-top:18px"><span class="label" style="margin:0">Daftar hadir yang disertakan <span class="muted" style="font-weight:500">(dicetak di lembar terakhir)</span></span></div>' +
-        '<div style="max-height:200px;overflow:auto;margin-top:8px" data-hs>' + (riwayatH().length ? riwayatH().map(s => '<label class="sesi-item check" style="display:flex"><input type="checkbox" value="' + esc(s.sesiId) + '" ' + (pre(s) ? 'checked' : '') + '><span><b>' + esc(App.fmtTanggal(s.tanggal)) + '</b> — ' + esc(s.tempat) + ' <span class="muted">(' + s.hadir + '/' + s.total + ' hadir)</span></span></label>').join('') : '<div class="empty">Belum ada sesi kehadiran.</div>') + '</div>',
+        '<div style="max-height:200px;overflow:auto;margin-top:8px" data-hs>' + (riwayatH().length ? riwayatH().map(s => '<label class="sesi-item check" style="display:flex"><input type="checkbox" value="' + esc(s.sesiId) + '" ' + (pre(s) ? 'checked' : '') + '><span>' + jenisLbl(s, true) + '<b>' + esc(App.fmtTanggal(s.tanggal)) + '</b> — ' + esc(s.tempat) + ' <span class="muted">(' + s.hadir + '/' + s.total + ' hadir)</span></span></label>').join('') : '<div class="empty">Belum ada sesi kehadiran.</div>') + '</div>',
       foot: '<button class="btn btn-soft" data-x>Batal</button><button class="btn btn-primary" data-go>' + icon('download') + ' Unduh PDF</button>',
     });
     const cbs = () => Array.from(m.el.querySelectorAll('[data-ns] input'));
@@ -749,7 +751,8 @@
       const hids = Array.from(m.el.querySelectorAll('[data-hs] input')).filter(x => x.checked).map(x => x.value);
       if (!ls.length && !sesi.length && !hids.length) { App.toast('Tidak ada laporan, notulen, maupun daftar hadir untuk dicetak.', 'warn'); return; }
       await App.pdf.run(e.currentTarget, async () => {
-        const hadir = hids.length ? (await App.hadirAmbil(hids)).sort((x, y) => String(x.tanggal).localeCompare(String(y.tanggal))) : [];
+        const urutJ = App.jenisHadir().map(j => j.id);
+        const hadir = hids.length ? (await App.hadirAmbil(hids)).sort((x, y) => String(x.tanggal).localeCompare(String(y.tanggal)) || urutJ.indexOf(App.sesiJenis(x)) - urutJ.indexOf(App.sesiJenis(y))) : [];
         await App.pdf.gabungan(b, t, ls, B.wajib(), sesi, undefined, hadir);
       });
       m.close(true);

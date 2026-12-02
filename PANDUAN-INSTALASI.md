@@ -5,15 +5,54 @@ Aplikasi ini terdiri dari dua bagian:
 | Bagian | Berkas | Tempat |
 | --- | --- | --- |
 | **Backend** (server & database) | `Kode.gs` | Google Apps Script, menempel di Google Spreadsheet |
-| **Frontend** (tampilan) | isi `musyawaroh-pelaporan.zip` (pasang baru) atau `musyawaroh-pelaporan-update-v1.7.3.zip` (update) | GitHub Pages |
+| **Frontend** (tampilan) | isi `musyawaroh-pelaporan.zip` (pasang baru) atau `musyawaroh-pelaporan-update-v1.8.0.zip` (update) | GitHub Pages |
 
 Kerjakan berurutan: **Bagian A → B → C**. Perkiraan waktu ±30 menit.
 
-> **Sudah memakai aplikasi ini sebelumnya?** Langsung ke **Bagian U — Update ke v1.7.3** di bawah. Tidak perlu memasang ulang dari awal, dan data tidak berubah.
+> **Sudah memakai aplikasi ini sebelumnya?** Langsung ke **Bagian U — Update ke v1.8.0** di bawah. Tidak perlu memasang ulang dari awal, dan data tidak berubah.
 
 ---
 
-## U. UPDATE KE v1.7.3 (untuk aplikasi yang sudah berjalan)
+## U. UPDATE KE v1.8.0 (untuk aplikasi yang sudah berjalan)
+
+v1.8.0 mengubah **backend dan frontend** — kerjakan **U1** lalu **U2**. Data lama tidak berubah.
+
+**Yang baru di v1.8.0**
+1. **Jenis daftar hadir** — untuk beberapa musyawaroh dengan peserta berbeda.
+   - Di atas halaman **Daftar Hadir** ada pilihan jenis, mis. **Musyawaroh PPG Desa** | **Musyawaroh 2**. Peserta, draf isian, dan tombol **Simpan Sesi** terpisah per jenis.
+   - **Semua peserta & sesi lama otomatis masuk jenis pertama.**
+   - Satu orang bisa ikut beberapa musyawaroh **tanpa didaftarkan dua kali**: buka ✏️ peserta → centang **Ikut musyawaroh** yang sesuai. Peserta seperti ini diberi tanda kecil *"+ nama musyawaroh lain"*.
+   - Jenis yang masih kosong: tekan **Ambil dari peserta lain** untuk mencentang pengurus yang juga ikut, atau **Tambah Peserta** untuk orang baru.
+   - Tombol hapus pada peserta yang ikut beberapa musyawaroh berubah menjadi **Keluarkan** (hanya keluar dari jenis yang sedang dibuka).
+   - **Riwayat Sesi** bisa disaring per jenis; di **Ubah** sesi, jenisnya bisa dipindah.
+   - **PDF**: judul mengikuti jenis (mis. *DAFTAR HADIR MUSYAWAROH MUDA-MUDI DESA*); pilihan di **Unduh PDF** dan PDF gabungan menampilkan nama jenis.
+   - **Pengaturan → Jenis Daftar Hadir**: ganti nama, tambah/hapus jenis, dan atur **tanda tangan PDF per jenis** (baris atas, jabatan/dapuan, nama). Nama penanda tangan otomatis diambil dari peserta yang dapuannya sama dengan jabatan; isi kolom Nama bila ingin ditulis tetap. Kosongkan jabatan kiri bila hanya perlu satu tanda tangan.
+   - Nama bawaan sementara: **Musyawaroh PPG Desa** dan **Musyawaroh 2** — **ganti sesuai nama sebenarnya di Pengaturan → Jenis Daftar Hadir.**
+2. **Mode Musyawaroh**: persentase **kehadiran / materi tersampaikan** yang **turun dari bulan lalu** tampil **merah dengan ▼** (kartu jenjang, Sambung Pranikah, Muda-Mudi, Tahfidz). Arahkan kursor ke angka untuk melihat persentase bulan lalu.
+3. `config.js` sudah berisi alamat Apps Script Anda — ikut disalin, tidak perlu diubah.
+
+### U1. Backend
+1. Ganti seluruh isi `Kode.gs` dengan **v1.8.0** → **Ctrl + S**.
+2. **Terapkan → Kelola deployment → ✏️ Edit → Versi: *Versi baru* → Terapkan.** (Alamat /exec tetap sama.)
+3. Kolom baru (**Jenis** di tab Peserta, **Jenis & JenisNama** di tab Kehadiran) dibuat otomatis — tidak perlu menjalankan `setupAwal()`.
+
+### U2. Frontend
+1. Salin isi **`musyawaroh-pelaporan-update-v1.8.0.zip`** ke folder repo Anda (termasuk `config.js`) dan pilih **Ganti file**.
+2. `git add .` → `git commit -m "Update v1.8.0"` → `git push`, tunggu 1–2 menit. HP yang sudah memasang aplikasi akan menampilkan **Versi baru tersedia → Muat ulang** (di browser biasa: **Ctrl + Shift + R**).
+
+> Kerjakan U1 dulu baru U2. Bila frontend terpasang sebelum server, akan muncul peringatan *"Server belum diperbarui (butuh 1.8.0)"* sampai Kode.gs v1.8.0 diterapkan.
+
+### Cara memasang aplikasi (bagikan ke pengguna)
+Alamat: **https://visenasrv.github.io/Bag_pendidikan**
+- **Android**: buka di **Chrome** (bukan dari dalam WhatsApp) → **Instal aplikasi** di beranda, atau menu **⋮ → Instal aplikasi / Tambahkan ke layar utama**.
+- **iPhone / iPad**: buka di **Safari** → **Bagikan** → **Tambahkan ke Layar Utama** → **Tambah**.
+- **Laptop (Chrome/Edge)**: ikon **Instal** di ujung kanan bilah alamat, atau tombol **Instal aplikasi** di beranda / menu admin.
+
+---
+
+## Riwayat update sebelumnya
+
+### v1.7.3
 
 > **v1.7.3** (hanya frontend):
 > 1. **Menu samping admin bisa diperkecil** — tombol **"Sembunyikan tulisan"** (di atas sakelar Mode Gelap) membuat menu hanya menampilkan ikon; nama menu muncul saat kursor didekatkan. Ketuk lagi (**»**) untuk menampilkan tulisan. Pilihan diingat di perangkat.
@@ -22,7 +61,6 @@ Kerjakan berurutan: **Bagian A → B → C**. Perkiraan waktu ±30 menit.
 >    - **Gabung sel (merge)**: seret beberapa sel (atau Shift+klik), lalu **Tabel → Gabungkan n sel**. Bisa juga **Gabung dengan sel kanan / bawah**. **Pisahkan sel** mengembalikan sel gabungan.
 >    - Ukuran & sel gabungan ikut tampil di halaman Notulen, Mode Musyawaroh, dan PDF.
 >
-> Bila sudah memasang v1.7.0 – v1.7.2, cukup salin isi `musyawaroh-pelaporan-update-v1.7.3.zip` lalu `git push` — `Kode.gs` tidak berubah. Bila belum, kerjakan U1 + U2 di bawah dengan ZIP v1.7.3.
 
 ### v1.7.2
 
@@ -50,24 +88,6 @@ v1.7.0 mengubah **backend dan frontend**. Kerjakan **U1** (`Kode.gs` v1.7.0) dan
    - grafik baru **Perkembangan Persentase Kehadiran {tahun}** (Jan–Des, per jenjang: Caberawit, Praremaja, Remaja, Pranikah, Muda-Mudi, Tahfidz);
    - rata-rata kehadiran per jenjang & materi tersampaikan kini berupa **baris angka "Rata-rata"** langsung di bawah tabel **Kehadiran & Materi per Kelompok** (kartu bar sebelumnya dihapus).
 6. **Mode Musyawaroh**: kartu **Pranikah** kini menampilkan juga isian **kegiatan Sambung 1 & 2** beserta persentasenya (depan = bulan ini, belakang = bulan lalu).
-
-### U1. Backend
-1. Ganti seluruh isi `Kode.gs` dengan **v1.7.0** → **Ctrl + S**.
-2. **Terapkan → Kelola deployment → ✏️ Edit → Versi: *Versi baru* → Terapkan.**
-
-### U2. Frontend
-1. Salin isi **`musyawaroh-pelaporan-update-v1.7.3.zip`** ke folder repo Anda (tanpa `config.js`) dan pilih **Ganti file**.
-2. `git add .` → `git commit -m "Update v1.7.0"` → `git push`, tunggu 1–2 menit. HP yang sudah memasang aplikasi akan menampilkan **Versi baru tersedia → Muat ulang**.
-
-### Cara memasang aplikasi (bagikan ke pengguna)
-Alamat: **https://visenasrv.github.io/Bag_pendidikan**
-- **Android**: buka di **Chrome** (bukan dari dalam WhatsApp) → **Instal aplikasi** di beranda, atau menu **⋮ → Instal aplikasi / Tambahkan ke layar utama**.
-- **iPhone / iPad**: buka di **Safari** → **Bagikan** → **Tambahkan ke Layar Utama** → **Tambah**.
-- **Laptop (Chrome/Edge)**: ikon **Instal** di ujung kanan bilah alamat, atau tombol **Instal aplikasi** di beranda / menu admin.
-
----
-
-## Riwayat update sebelumnya
 
 ### v1.6.1 – v1.6.5
 **v1.6.5 — menu Lap. Evaluasi** (backend & frontend): menu baru **Lap. Evaluasi** untuk umum (ikon di beranda) dan admin (menu samping) yang menampilkan laporan **Power BI** PPG Kutai Timur di dalam aplikasi, lengkap dengan tombol **Layar penuh** dan **Buka di tab baru**. Laporan ditempel apa adanya — berisi data **semua desa**; pilih Desa / Kelompok Sangatta Selatan lewat filter di dalam laporan (Power BI "Publish to web" tidak bisa disaring otomatis dari luar). Tautannya bisa diganti di **Pengaturan → Lap. Evaluasi** (boleh menempel tautan `view?r=…` atau seluruh kode `<iframe>`); kosong = tautan bawaan. Ganti `Kode.gs` (U1) agar pengaturan tautan tersimpan; tanpa itu menu tetap jalan memakai tautan bawaan.

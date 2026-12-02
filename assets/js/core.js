@@ -317,7 +317,7 @@
   App.swrBust = key => App.ls.del('swr_' + key);
 
   // ── Pemeriksa versi server: memperingatkan bila Web App belum di-deploy "Versi baru" ──
-  App.SERVER_MIN = '1.7.0';
+  App.SERVER_MIN = '1.8.0';
   /** v1.6.5: Lap. Evaluasi (Power BI "Publish to web") — tautan dari Pengaturan, atau bawaan */
   App.EVALUASI_BAWAAN = 'https://app.powerbi.com/view?r=eyJrIjoiYzVjNWMzNzUtMzM2MC00ODUyLTlkODMtMWNkNWQ3OTI1NWFkIiwidCI6IjA2Yzg5ZTcyLTM3YzMtNDQyMC1hNTA2LTg4MDM1Yjg5NzUxYyIsImMiOjEwfQ%3D%3D';
   App.evaluasiUrl = function () {
@@ -926,6 +926,45 @@
     Object.keys(kel).forEach(k => { kel[k].p = kel[k].n ? Math.round(1000 * kel[k].h / kel[k].n) / 10 : 0; });
     return { total: total, hadir: hadir, izin: v.filter(x => x === 1).length, belum: v.filter(x => x === 0).length, persen: total ? Math.round(1000 * hadir / total) / 10 : 0, kel: kel };
   };
+  // ───────────────────────── Jenis daftar hadir (v1.8) ─────────────────────────
+  /** Beberapa musyawaroh dengan peserta berbeda. Disimpan di Pengaturan (hadir_jenis, JSON).
+   *  Peserta.jenis = "j1,j2" (boleh ikut lebih dari satu). Kosong = ikut jenis PERTAMA (data lama).
+   *  Sesi kehadiran menyimpan jenis + jenisNama (salinan nama saat disimpan). */
+  App.JENIS_TTD_BAWAAN = { kiriAtas: 'Mengetahui,', kiri: 'Ki Desa', kananAtas: '', kanan: 'Bagian Pendidikan Desa', namaKiri: '', namaKanan: '' };
+  App.JENIS_BAWAAN = [
+    Object.assign({ id: 'j1', nama: 'Musyawaroh PPG Desa' }, App.JENIS_TTD_BAWAAN),
+    Object.assign({ id: 'j2', nama: 'Musyawaroh 2' }, App.JENIS_TTD_BAWAAN),
+  ];
+  App.jenisHadir = function () {
+    const s = (window.App.B && App.B.set()) || {};
+    let list = s.hadirJenis;
+    if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = null; } }
+    list = Array.isArray(list) ? list.filter(j => j && j.id && String(j.nama || '').trim()) : [];
+    return (list.length ? list : App.JENIS_BAWAAN).map(j => Object.assign({}, App.JENIS_TTD_BAWAAN, j));
+  };
+  App.jenisById = function (id) {
+    const l = App.jenisHadir();
+    return l.find(j => j.id === id) || (id ? null : l[0]);
+  };
+  /** id jenis yang diikuti peserta (kosong → jenis pertama) */
+  App.pesertaJenis = function (p) {
+    const l = App.jenisHadir();
+    const ids = String((p && p.jenis) || '').split(',').map(x => x.trim()).filter(x => x && l.some(j => j.id === x));
+    return ids.length ? ids : [l[0].id];
+  };
+  App.ikutJenis = (p, jid) => App.pesertaJenis(p).indexOf(jid) >= 0;
+  /** id jenis sebuah sesi (sesi lama tanpa jenis → jenis pertama) */
+  App.sesiJenis = function (s) {
+    const l = App.jenisHadir();
+    return (s && s.jenis && l.some(j => j.id === s.jenis)) ? s.jenis : (s && s.jenis ? s.jenis : l[0].id);
+  };
+  App.sesiJenisNama = function (s) {
+    const j = App.jenisById(App.sesiJenis(s));
+    return (j && j.nama) || (s && s.jenisNama) || 'Musyawaroh';
+  };
+  /** Judul PDF/halaman: "Musyawaroh X" → "DAFTAR HADIR MUSYAWAROH X" */
+  App.judulHadir = nama => 'Daftar Hadir ' + (/^musyawar/i.test(String(nama || '').trim()) ? String(nama).trim() : 'Musyawaroh ' + String(nama || '').trim()).trim();
+
   App.fmtPct = v => (v === null || v === undefined || isNaN(v) ? '—' : (Math.round(v * 10) / 10).toLocaleString('id-ID') + '%');
 
   // ───────────────────────── Mutu KBM per laporan (v1.6, sama dengan mutu_ di server) ─────────────────────────

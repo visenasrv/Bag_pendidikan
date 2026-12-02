@@ -544,7 +544,9 @@
     const kunci = App.hadirKunci(B ? B.peserta() : []);
     const h = App.hadirRingkas(sesi.rows, kunci);
     const d = w.doc, M = w.M, lebar = w.W - 2 * M;
-    w.title('DAFTAR HADIR MUSYAWAROH');
+    // v1.8: judul & tanda tangan mengikuti jenis musyawaroh sesi
+    const J = App.jenisById(App.sesiJenis(sesi)) || Object.assign({ nama: App.sesiJenisNama(sesi) }, App.JENIS_TTD_BAWAAN);
+    w.title(App.judulHadir(App.sesiJenisNama(sesi)).toUpperCase());
     w.statBoxes([{ l: 'Peserta (orang)', v: h.total, hero: true }, { l: 'Hadir', v: h.hadir }, { l: 'Izin', v: h.izin }, { l: 'Belum Konfirmasi', v: h.belum }, { l: 'Kehadiran', v: App.fmtPct(h.persen) }]);
     const urut = B ? B.kelompok().map(k => k.id) : [];
     const kelIds = Array.from(new Set(sesi.rows.map(r => r.kelompokId))).sort((a, b) => (urut.indexOf(a) + 1 || 999) - (urut.indexOf(b) + 1 || 999));
@@ -593,13 +595,14 @@
       });
       w.y += 3;
     });
-    ttdHadir(w, ttdNama(sesi));
+    ttdHadir(w, ttdNama(sesi, J), J);
   }
 
   /** v1.6.3: nama penanda tangan diambil dari daftar hadir sesuai dapuan (baris paling atas).
    *  Ki Desa = dapuan "KI Desa"; Bagian Pendidikan Desa = dapuan "Bagian Pendidikan Desa",
    *  diutamakan dari kelompok Perwakilan Desa. */
-  function ttdNama(sesi) {
+  function ttdNama(sesi, J) {
+    J = J || App.JENIS_TTD_BAWAAN;
     const B = App.B;
     const n = t => String(t || '').toLowerCase().replace(/\bbag\.?\s/g, 'bagian ').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
     const urut = B ? B.kelompok().map(k => k.id) : [];
@@ -608,7 +611,10 @@
     const siap = list => list.filter(r => String(r.nama || '').trim()).sort((a, b) => pos(a) - pos(b));
     const ada = siap(sesi.rows);
     // cadangan: daftar peserta saat ini (mis. pengurus baru ditambahkan setelah sesi disimpan)
-    const kini = siap(((B && B.peserta()) || []).map(p => ({ kelompokId: p.kelompokId, no: p.urutan, dapuan: p.dapuan, nama: p.nama })));
+    const semuaP = (B && B.peserta()) || [];
+    const jid = App.sesiJenis(sesi);
+    const kini = siap(semuaP.filter(p => App.ikutJenis(p, jid)).concat(semuaP.filter(p => !App.ikutJenis(p, jid)))
+      .map(p => ({ kelompokId: p.kelompokId, no: p.urutan, dapuan: p.dapuan, nama: p.nama })));
     /** tingkat = daftar syarat [dapuan cocok?, kelompok cocok?] — yang pertama ditemukan (baris paling atas) dipakai */
     const cari = tingkat => {
       for (const sumber of [ada, kini]) {
@@ -621,28 +627,43 @@
     };
     const isKi = d => d === 'ki desa' || d === 'k i desa' || d === 'ketua ki desa';
     const pend = d => /pendidikan/.test(d) && !/wakil|sekretaris|bendahara|pembina|anggota/.test(d);
+    // v1.8: jabatan penanda tangan diatur per jenis. Ki Desa & Bagian Pendidikan Desa memakai aturan lama (v1.6.4);
+    //       jabatan lain: dapuan persis sama (diutamakan kelompok Perwakilan/Desa) → dapuan memuat jabatan.
+    const tentukan = jab => {
+      const j = n(jab);
+      if (!j) return '';
+      if (isKi(j)) return cari([[isKi, /desa/], [isKi]]);
+      // dapuan berisi "Pendidikan" di kelompok Perwakilan Desa → "Bagian Pendidikan Desa" di mana saja
+      // → dapuan "…Pendidikan…Desa" → dapuan "…Pendidikan…" di kelompok bernama "…Desa…"
+      if (j === 'bagian pendidikan desa') return cari([[pend, /perwakilan/], [d => d === 'bagian pendidikan desa'], [d => pend(d) && /desa/.test(d)], [pend, /desa/]]);
+      const sama = d => d === j, muat = d => d.indexOf(j) >= 0;
+      return cari([[sama, /perwakilan/], [sama, /desa/], [sama], [muat, /perwakilan/], [muat]]);
+    };
     return {
-      ki: cari([[isKi, /desa/], [isKi]]),
-      // v1.6.4: dapuan berisi "Pendidikan" di kelompok Perwakilan Desa → "Bagian Pendidikan Desa" di mana saja
-      //         → dapuan "…Pendidikan…Desa" → dapuan "…Pendidikan…" di kelompok bernama "…Desa…"
-      bp: cari([[pend, /perwakilan/], [d => d === 'bagian pendidikan desa'], [d => pend(d) && /desa/.test(d)], [pend, /desa/]]),
+      ki: String(J.namaKiri || '').trim() || tentukan(J.kiri),
+      bp: String(J.namaKanan || '').trim() || tentukan(J.kanan),
     };
   }
 
   /** Kolom tanda tangan: kiri "Mengetahui, Ki Desa" · kanan "Bagian Pendidikan Desa" (v1.6.2) · nama otomatis (v1.6.3) */
-  function ttdHadir(w, nama) {
+  function ttdHadir(w, nama, J) {
     nama = nama || {};
+    J = J || App.JENIS_TTD_BAWAAN;
     const d = w.doc, M = w.M, lebar = w.W - 2 * M;
+    // v1.8: kolom tanda tangan per jenis; jabatan kosong → kolom itu tidak dicetak
+    const kol = [[J.kiriAtas, J.kiri, nama.ki], [J.kananAtas, J.kanan, nama.bp]].filter(k => String(k[1] || '').trim());
+    if (!kol.length) return;
     w.ensure(48);
     w.y += 8;
-    const xs = [M + lebar * 0.25, M + lebar * 0.75];
+    const xs = kol.length === 1 ? [M + lebar * 0.75] : [M + lebar * 0.25, M + lebar * 0.75];
     w.font('normal', 10.5); w.color(C.text);
-    d.text('Mengetahui,', xs[0], w.y, { align: 'center' });
-    d.text('Ki Desa', xs[0], w.y + 5.5, { align: 'center' });
-    d.text('Bagian Pendidikan Desa', xs[1], w.y + 5.5, { align: 'center' });
+    kol.forEach((k, i) => {
+      if (String(k[0] || '').trim()) d.text(String(k[0]).trim(), xs[i], w.y, { align: 'center' });
+      d.splitTextToSize(String(k[1]).trim(), lebar / 2 - 8).slice(0, 2).forEach((t, li) => d.text(t, xs[i], w.y + 5.5 + li * 5, { align: 'center' }));
+    });
     const yl = w.y + 30;
     w.draw(C.text); d.setLineWidth(0.3);
-    [nama.ki, nama.bp].forEach((nm, i) => {
+    kol.map(k => k[2]).forEach((nm, i) => {
       const x = xs[i];
       if (nm) {
         w.font('bold', 10.5); w.color(C.text);
@@ -704,7 +725,7 @@
   App.pdf.hadir = async function (sessions) {
     const w = new Writer(await jsPDFCtor(), App.kopInfo(sessions[0]));
     sessions.forEach((h, i) => { if (i) { w.newPage(); w.info = App.kopInfo(h); } w.kop(); hadirBody(w, h); });
-    w.save('Daftar Hadir ' + (sessions.length === 1 ? App.fmtTanggal(sessions[0].tanggal) : sessions.length + ' sesi'));
+    w.save('Daftar Hadir ' + (sessions.length === 1 ? App.sesiJenisNama(sessions[0]) + ' ' + App.fmtTanggal(sessions[0].tanggal) : sessions.length + ' sesi'));
   };
 
   App.pdf.notulen = async function (sessions) {

@@ -299,10 +299,19 @@
     // v1.7: kartu Pranikah menampilkan juga isian kegiatan Sambung 1 & 2 (HTML sudah di-escape).
     //       Sambung 2 disembunyikan bila kegiatannya kosong / "-" / "tidak ada" dan persennya 0.
     const kosongSmb = t => /^(|-+|—|tidak ada|tdk ada|belum ada|nihil|kosong)\.?$/i.test(String(t || '').trim());
-    const catatan = (x, p) => (p === 'Pnk'
+    // v1.8: persen kehadiran & materi yang TURUN dibanding bulan lalu (lp) ditampilkan merah + ▼.
+    //       ref = laporan pembanding (bulan lalu); null → tanpa pembanding (mis. sisi belakang kartu).
+    const pctBdg = (x, ref, key) => {
+      const v = x[key], t = pct(v);
+      if (!ref || !ada(v) || !ada(ref[key])) return t;
+      const a = App.num(v), b = App.num(ref[key]);
+      if (a < b) return '<span class="turun" title="Turun dari ' + App.fmtNum(b) + '% bulan lalu">▼ ' + t + '</span>';
+      return t;
+    };
+    const catatan = (x, p, ref) => (p === 'Pnk'
       ? [1, 2].filter(n => n === 1 || !kosongSmb(x['Pnk_Sambung' + n]) || App.num(x['Pnk_Hadir' + n]) > 0)
-        .map(n => '<span class="smb"><span class="sl">Sambung ' + n + '</span><span class="sk">' + esc(String(x['Pnk_Sambung' + n] || '').trim() || '—') + '</span><b class="sp">' + pct(x['Pnk_Hadir' + n]) + '</b></span>').join('')
-      : esc((x[p + '_HariEfektif'] || 0) + ' hari efektif · hadir ' + pct(x[p + '_Hadir']) + ' · materi ' + pct(x[p + '_Materi'])));
+        .map(n => '<span class="smb"><span class="sl">Sambung ' + n + '</span><span class="sk">' + esc(String(x['Pnk_Sambung' + n] || '').trim() || '—') + '</span><b class="sp">' + pctBdg(x, ref, 'Pnk_Hadir' + n) + '</b></span>').join('')
+      : '<span class="nt">' + esc((x[p + '_HariEfektif'] || 0) + ' hari efektif') + ' · hadir ' + pctBdg(x, ref, p + '_Hadir') + ' · materi ' + pctBdg(x, ref, p + '_Materi') + '</span>');
     const jen = [['Caberawit', 'Jml_Caberawit', 'Cbr'], ['Praremaja', 'Jml_Praremaja', 'Prm'], ['Remaja', 'Jml_Remaja', 'Rmj'], ['Pranikah', 'Jml_Pranikah', 'Pnk']];
     const jenHtml = j => {
       const now = App.num(l[j[1]]);
@@ -316,7 +325,7 @@
         back = '<div class="h">' + j[0] + ' · ' + esc(App.periode(pb, pt)) + '</div><div class="kosong">' + icon('clock') + '<b>Belum ada laporan</b><span>' + esc(App.periode(pb, pt)) + '</span></div>';
       }
       return '<button class="jen flip" data-flip aria-label="' + j[0] + ': ketuk untuk melihat bulan sebelumnya"><span class="jen-in">' +
-        '<span class="face front"><span class="h">' + j[0] + '</span><span class="n">' + App.fmtNum(now) + '<small>Orang</small></span><span class="note' + (j[2] === 'Pnk' ? ' smb-list' : '') + '">' + catatan(l, j[2]) + '</span><span class="flip-hint">' + icon('refresh', 'sm') + ' bulan lalu</span></span>' +
+        '<span class="face front"><span class="h">' + j[0] + '</span><span class="n">' + App.fmtNum(now) + '<small>Orang</small></span><span class="note' + (j[2] === 'Pnk' ? ' smb-list' : '') + '">' + catatan(l, j[2], lp) + '</span><span class="flip-hint">' + icon('refresh', 'sm') + ' bulan lalu</span></span>' +
         '<span class="face back">' + back + '<span class="flip-hint">' + icon('refresh', 'sm') + ' bulan ini</span></span></span></button>';
     };
     const LINK = [['Cbr_Link', 'Caberawit'], ['Prm_Link', 'Praremaja'], ['Rmj_Link', 'Remaja'], ['Pnk_Link', 'Pranikah'], ['MM_Link', 'Muda-Mudi']];
@@ -337,11 +346,11 @@
       : '<div class="mus-big no"><span class="ic">' + icon('alert') + '</span><div><small>Sudah Muslimus?</small><b>' + (l.Muslimus ? 'BELUM' : '—') + '</b>' + (l.Muslimus_Ket ? '<span>' + esc(l.Muslimus_Ket) + '</span>' : '') + '</div></div>';
     const minggu = [1, 2, 3, 4].map(i => '<li><span>Minggu ' + i + '</span><b>' + (l['MM_Minggu' + i] ? esc(l['MM_Minggu' + i]) : '<i class="muted">—</i>') + '</b></li>').join('');
     const mmCard = '<div class="side-card prog"><h3>' + icon('sparkle') + ' Muda-Mudi</h3>' +
-      '<div class="prog-top"><div class="big">' + App.fmtNum(App.num(l.Jml_MudaMudi)) + '<small>Orang</small></div><div class="pct"><span>Kehadiran</span><b>' + pct(l.MM_Hadir) + '</b>' + bar(l.MM_Hadir) + '</div></div>' +
+      '<div class="prog-top"><div class="big">' + App.fmtNum(App.num(l.Jml_MudaMudi)) + '<small>Orang</small></div><div class="pct"><span>Kehadiran</span><b>' + pctBdg(l, lp, 'MM_Hadir') + '</b>' + bar(l.MM_Hadir) + '</div></div>' +
       '<ul class="minggu">' + minggu + (l.MM_Lainnya ? '<li><span>Lainnya</span><b>' + esc(l.MM_Lainnya) + '</b></li>' : '') + '</ul></div>';
     const thfCard = l.Tahfidz_Ada === 'Ada'
       ? '<div class="side-card prog"><h3>' + icon('book') + ' Kelas Tahfidz</h3>' +
-        '<div class="prog-top"><div class="big">' + App.fmtNum(App.num(l.Tahfidz_Jml)) + '<small>Peserta</small></div><div class="pct"><span>Kehadiran</span><b>' + pct(l.Tahfidz_Hadir) + '</b>' + bar(l.Tahfidz_Hadir) + '</div></div>' +
+        '<div class="prog-top"><div class="big">' + App.fmtNum(App.num(l.Tahfidz_Jml)) + '<small>Peserta</small></div><div class="pct"><span>Kehadiran</span><b>' + pctBdg(l, lp && lp.Tahfidz_Ada === 'Ada' ? lp : null, 'Tahfidz_Hadir') + '</b>' + bar(l.Tahfidz_Hadir) + '</div></div>' +
         '<div class="kbm-row" style="margin-top:.8em"><span>' + icon('calendar', 'sm') + ' Jadwal Kegiatan</span><b>' + (l.Tahfidz_Jadwal ? esc(l.Tahfidz_Jadwal) : '—') + '</b></div></div>'
       : '<div class="side-card prog none"><h3>' + icon('book') + ' Kelas Tahfidz</h3><div class="none-msg">' + icon('info') + '<div><b>Belum ada Kelas Tahfidz</b>' + (l.Tahfidz_Ket ? '<p>' + esc(l.Tahfidz_Ket) + '</p>' : '') + '</div></div></div>';
     const kolom = [

@@ -7,7 +7,7 @@
   const App = window.App;
   const esc = App.esc, icon = App.icon, Store = App.store, B = App.B;
 
-  const TABS = [['kelompok', 'Kelompok & Pengurus', 'users'], ['logo', 'Logo & Banner', 'image'], ['tampilan', 'Warna & Tema', 'palette'], ['akun', 'Akun & Email', 'key'], ['notulen', 'Tempat Notulen', 'pin'], ['monitoring', 'Monitoring', 'heart'], ['evaluasi', 'Lap. Evaluasi', 'pie']];
+  const TABS = [['kelompok', 'Kelompok & Pengurus', 'users'], ['logo', 'Logo & Banner', 'image'], ['tampilan', 'Warna & Tema', 'palette'], ['akun', 'Akun & Email', 'key'], ['notulen', 'Tempat Notulen', 'pin'], ['jenis', 'Jenis Daftar Hadir', 'userCheck'], ['monitoring', 'Monitoring', 'heart'], ['evaluasi', 'Lap. Evaluasi', 'pie']];
 
   App.route('/admin/pengaturan', App.admin.page('pengaturan', 'Pengaturan', function (c) {
     const tab = App.ls.get('mp_set_tab') || 'kelompok';
@@ -15,7 +15,7 @@
       '<div class="tabs">' + TABS.map(t => '<button class="tab ' + (t[0] === tab ? 'on' : '') + '" data-tab="' + t[0] + '">' + icon(t[2], 'sm') + ' ' + t[1] + '</button>').join('') + '</div><div data-body style="max-width:860px"></div>';
     c.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { App.ls.set('mp_set_tab', b.getAttribute('data-tab')); App.render(); }; });
     const body = c.querySelector('[data-body]');
-    ({ kelompok: tabKelompok, logo: tabLogo, akun: tabAkun, notulen: tabTempat, tampilan: tabTampilan, monitoring: tabMonitoring, evaluasi: tabEvaluasi })[tab] ? ({ kelompok: tabKelompok, logo: tabLogo, akun: tabAkun, notulen: tabTempat, tampilan: tabTampilan, monitoring: tabMonitoring, evaluasi: tabEvaluasi })[tab](body) : tabKelompok(body);
+    ({ kelompok: tabKelompok, logo: tabLogo, akun: tabAkun, notulen: tabTempat, tampilan: tabTampilan, monitoring: tabMonitoring, evaluasi: tabEvaluasi, jenis: tabJenis })[tab] ? ({ kelompok: tabKelompok, logo: tabLogo, akun: tabAkun, notulen: tabTempat, tampilan: tabTampilan, monitoring: tabMonitoring, evaluasi: tabEvaluasi, jenis: tabJenis })[tab](body) : tabKelompok(body);
   }));
 
   // ───────────────────────── Kelompok & Pengurus ─────────────────────────
@@ -347,6 +347,73 @@
         Store.mutate('ubahPengaturan', { tempat_notulen: clean.join('|') }, d => { d.pengaturan.tempat = clean; }, { label: 'Tempat notulen' });
         App.swrBust('cfg');
         App.toast('Pilihan tempat disimpan.');
+      };
+    };
+    draw();
+  }
+
+  // ───────────────────────── Jenis daftar hadir (v1.8) ─────────────────────────
+  /** Beberapa musyawaroh dengan peserta berbeda: nama (judul daftar hadir & PDF) + tanda tangan PDF per jenis */
+  function tabJenis(el) {
+    let list = App.jenisHadir().map(j => Object.assign({}, j));
+    const pakai = jid => ({
+      p: B.peserta().filter(p => App.ikutJenis(p, jid)).length,
+      s: ((Store.data && Store.data.riwayatHadir) || []).filter(x => App.sesiJenis(x) === jid).length,
+    });
+    const draw = () => {
+      el.innerHTML = '<section class="card lg"><div class="card-title">' + icon('userCheck') + ' Jenis Daftar Hadir Musyawaroh</div>' +
+        '<div class="card-sub">Untuk musyawaroh yang pesertanya berbeda. Nama dipakai sebagai judul daftar hadir & PDF (mis. <b>' + esc(App.judulHadir(list[0] ? list[0].nama : 'Musyawaroh PPG Desa').toUpperCase()) + '</b>). Jenis pertama = jenis untuk data lama.</div>' +
+        '<div class="stack" style="margin-top:14px" data-list>' + list.map((j, i) => {
+          const u = pakai(j.id);
+          return '<div class="jenis-card" data-i="' + i + '"><div class="row between wrap" style="gap:8px"><div class="row" style="gap:8px"><span class="badge">' + (i + 1) + '</span><span class="muted" style="font-size:12.5px">' + u.p + ' peserta · ' + u.s + ' sesi</span></div>' +
+            '<span class="row" style="gap:4px"><button class="icon-btn" data-up="' + i + '" title="Naikkan urutan" style="transform:rotate(180deg)" ' + (i ? '' : 'disabled') + '>' + icon('chevD', 'sm') + '</button>' +
+            '<button class="icon-btn" data-del="' + i + '" title="Hapus jenis" style="color:var(--err)" ' + (list.length > 1 ? '' : 'disabled') + '>' + icon('trash', 'sm') + '</button></span></div>' +
+            '<div class="field" style="margin-top:10px"><label>Nama musyawaroh <span class="req">*</span></label><input class="input" data-f="nama" value="' + esc(j.nama) + '" placeholder="mis. Musyawaroh PPG Desa"></div>' +
+            '<div class="jenis-ttd"><div><div class="section-label">Tanda tangan kiri</div>' +
+              '<input class="input" data-f="kiriAtas" value="' + esc(j.kiriAtas) + '" placeholder="Baris atas, mis. Mengetahui,">' +
+              '<input class="input" data-f="kiri" value="' + esc(j.kiri) + '" placeholder="Jabatan/dapuan, mis. Ki Desa (kosong = tidak ada)">' +
+              '<input class="input" data-f="namaKiri" value="' + esc(j.namaKiri) + '" placeholder="Nama (kosong = otomatis dari dapuan)"></div>' +
+            '<div><div class="section-label">Tanda tangan kanan</div>' +
+              '<input class="input" data-f="kananAtas" value="' + esc(j.kananAtas) + '" placeholder="Baris atas (opsional)">' +
+              '<input class="input" data-f="kanan" value="' + esc(j.kanan) + '" placeholder="Jabatan/dapuan, mis. Bagian Pendidikan Desa">' +
+              '<input class="input" data-f="namaKanan" value="' + esc(j.namaKanan) + '" placeholder="Nama (kosong = otomatis dari dapuan)"></div></div></div>';
+        }).join('') + '</div>' +
+        '<div class="help" style="margin-top:10px">' + icon('info', 'sm') + 'Nama penanda tangan otomatis diambil dari daftar hadir sesi itu: peserta yang dapuannya sama dengan jabatan (baris paling atas, diutamakan kelompok Perwakilan Desa). Isi kolom Nama bila ingin ditulis tetap.</div>' +
+        '<div class="row wrap" style="margin-top:14px;gap:8px"><button class="btn btn-soft" data-add>' + icon('plus') + ' Tambah Jenis</button><button class="btn btn-primary" data-save>' + icon('save') + ' Simpan</button><a class="btn btn-ghost" href="#/admin/hadir">' + icon('userCheck') + ' Buka Daftar Hadir</a></div></section>';
+      el.querySelectorAll('.jenis-card').forEach(card => {
+        const j = list[+card.getAttribute('data-i')];
+        card.querySelectorAll('[data-f]').forEach(inp => { inp.oninput = () => { j[inp.getAttribute('data-f')] = inp.value; }; });
+      });
+      el.querySelectorAll('[data-up]').forEach(b => { b.onclick = () => { const i = +b.getAttribute('data-up'); if (i) { list.splice(i - 1, 0, list.splice(i, 1)[0]); draw(); } }; });
+      el.querySelectorAll('[data-del]').forEach(b => {
+        b.onclick = async () => {
+          const i = +b.getAttribute('data-del'), j = list[i], u = pakai(j.id);
+          const ok = await App.confirm({ title: 'Hapus jenis ' + (j.nama || '') + '?', html: (u.p || u.s ? 'Jenis ini dipakai <b>' + u.p + ' peserta</b> dan <b>' + u.s + ' sesi</b>. Peserta & riwayat sesi <b>tidak dihapus</b>; peserta yang hanya ikut jenis ini akan masuk ke jenis pertama.<br>' : '') + 'Klik <b>Simpan</b> setelahnya agar berlaku.', ok: 'Hapus', danger: true });
+          if (!ok) return;
+          list.splice(i, 1); draw();
+        };
+      });
+      el.querySelector('[data-add]').onclick = () => {
+        let n = list.length + 1, id;
+        do { id = 'j' + n++; } while (list.some(x => x.id === id));
+        list.push(Object.assign({ id: id, nama: '' }, App.JENIS_TTD_BAWAAN));
+        draw();
+        const inps = el.querySelectorAll('[data-f="nama"]'); inps[inps.length - 1].focus();
+      };
+      el.querySelector('[data-save]').onclick = () => {
+        const clean = list.map(j => {
+          const o = { id: j.id };
+          ['nama', 'kiriAtas', 'kiri', 'kananAtas', 'kanan', 'namaKiri', 'namaKanan'].forEach(k => { o[k] = String(j[k] || '').trim(); });
+          return o;
+        });
+        const kosong = clean.findIndex(j => !j.nama);
+        if (kosong >= 0) { App.toast('Nama musyawaroh jenis ke-' + (kosong + 1) + ' belum diisi.', 'warn'); el.querySelectorAll('[data-f="nama"]')[kosong].focus(); return; }
+        const sama = clean.find((j, i) => clean.findIndex(x => x.nama.toLowerCase() === j.nama.toLowerCase()) !== i);
+        if (sama) { App.toast('Nama "' + sama.nama + '" dipakai dua kali.', 'warn'); return; }
+        Store.mutate('ubahPengaturan', { hadir_jenis: JSON.stringify(clean) }, d => { d.pengaturan.hadirJenis = clean; }, { label: 'Jenis daftar hadir' });
+        list = clean.map(j => Object.assign({}, j));
+        App.toast('Jenis daftar hadir disimpan.');
+        draw();
       };
     };
     draw();
