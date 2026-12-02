@@ -402,7 +402,7 @@
       };
       el.querySelector('[data-save]').onclick = () => {
         const clean = list.map(j => {
-          const o = { id: j.id };
+          const o = { id: j.id, sembunyi: j.sembunyi || [] };
           ['nama', 'kiriAtas', 'kiri', 'kananAtas', 'kanan', 'namaKiri', 'namaKanan'].forEach(k => { o[k] = String(j[k] || '').trim(); });
           return o;
         });
@@ -410,8 +410,7 @@
         if (kosong >= 0) { App.toast('Nama musyawaroh jenis ke-' + (kosong + 1) + ' belum diisi.', 'warn'); el.querySelectorAll('[data-f="nama"]')[kosong].focus(); return; }
         const sama = clean.find((j, i) => clean.findIndex(x => x.nama.toLowerCase() === j.nama.toLowerCase()) !== i);
         if (sama) { App.toast('Nama "' + sama.nama + '" dipakai dua kali.', 'warn'); return; }
-        Store.mutate('ubahPengaturan', { hadir_jenis: JSON.stringify(clean) }, d => { d.pengaturan.hadirJenis = clean; }, { label: 'Jenis daftar hadir' });
-        list = clean.map(j => Object.assign({}, j));
+        list = App.simpanJenisHadir(clean).map(j => Object.assign({}, j));
         App.toast('Jenis daftar hadir disimpan.');
         draw();
       };

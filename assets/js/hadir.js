@@ -44,8 +44,9 @@
     const semua = B.peserta();
     const peserta = semua.filter(p => App.ikutJenis(p, J.id));
     const kelAktif = B.kelompok().filter(k => k.aktif);
-    // kelompok yang punya peserta di jenis ini (jenis baru tanpa peserta → semua kelompok aktif)
-    const kel = peserta.length ? B.kelompok().filter(k => peserta.some(p => p.kelompokId === k.id)) : kelAktif;
+    // v1.8.1: kelompok yang tidak ikut musyawaroh ini bisa dihapus dari daftar (per jenis)
+    const kel = App.kelompokJenis(J);
+    const kelTersembunyi = kelAktif.filter(k => kel.indexOf(k) < 0);
     const kunci = App.hadirKunci(semua);
     const lainJ = JL.filter(j => j.id !== J.id);
     const bisaAmbil = semua.length > peserta.length;
@@ -75,9 +76,11 @@
         const ps = peserta.filter(p => p.kelompokId === k.id).sort((a, b) => a.urutan - b.urutan);
         return '<section class="card hadir-group"><div class="gh"><div class="grow"><b>' + esc(k.nama) + '</b><div class="muted" style="font-size:12.5px">' + ps.length + ' pengurus</div></div>' +
           (ps.length ? '<div class="gp" data-gp="' + esc(k.id) + '"></div>' : '') +
-          '<button class="btn btn-ghost btn-xs" data-addk="' + esc(k.id) + '">' + icon('userPlus', 'sm') + ' Tambah</button></div>' +
+          '<button class="btn btn-ghost btn-xs" data-addk="' + esc(k.id) + '">' + icon('userPlus', 'sm') + ' Tambah</button>' +
+          '<button class="icon-btn gh-x" data-hapusk="' + esc(k.id) + '" title="Hapus kelompok ini dari ' + esc(J.nama) + '" aria-label="Hapus kelompok dari daftar hadir">' + icon('trash', 'sm') + '</button></div>' +
           '<div data-list="' + esc(k.id) + '">' + (ps.length ? ps.map((p, i) => rowHtml(p, i, d, ctx)).join('') : '<div class="empty" style="padding:18px">Belum ada peserta.</div>') + '</div></section>';
-      }).join('') + '</div>' +
+      }).join('') + (!kel.length ? '<div class="empty card" style="padding:22px">Semua kelompok dihapus dari daftar hadir ini. Tampilkan lagi lewat tombol di bawah.</div>' : '') + '</div>' +
+      (kelTersembunyi.length ? '<div class="kel-sembunyi"><span class="muted">' + icon('info', 'sm') + ' Tidak ikut ' + esc(J.nama) + ':</span>' + kelTersembunyi.map(k => '<button class="chip" data-tampilk="' + esc(k.id) + '" title="Tampilkan lagi di daftar hadir ini">' + icon('plus', 'sm') + ' ' + esc(k.nama) + '</button>').join('') + '</div>' : '') +
       '<button class="btn btn-outline btn-block" style="margin-top:14px" data-add>' + icon('userPlus') + ' Tambah Peserta</button>' +
       '<p class="muted" style="font-size:12.5px;margin-top:8px;text-align:center">' + icon('grip', 'sm') + ' Tarik gagang di kiri untuk mengatur urutan peserta.</p>' +
       '<div class="sumbar" data-sum></div>';
@@ -94,6 +97,15 @@
     c.querySelectorAll('[data-jenis]').forEach(b => { b.onclick = () => { App.ls.set('mp_hadir_jenis', b.getAttribute('data-jenis')); App.render(); }; });
     q('[data-keljenis]').onclick = () => App.ls.set('mp_set_tab', 'jenis');
     if (q('[data-ambil]')) q('[data-ambil]').onclick = () => modalAmbil(J);
+    c.querySelectorAll('[data-hapusk]').forEach(b => { b.onclick = () => hapusKelompok(J, B.kelompokById(b.getAttribute('data-hapusk')), d); });
+    c.querySelectorAll('[data-tampilk]').forEach(b => {
+      b.onclick = () => {
+        const kid = b.getAttribute('data-tampilk');
+        const list = App.jenisHadir().map(j => (j.id === J.id ? Object.assign({}, j, { sembunyi: (j.sembunyi || []).filter(x => x !== kid) }) : j));
+        App.simpanJenisHadir(list, 'Tampilkan kelompok');
+        App.toast(((B.kelompokById(kid) || {}).nama || 'Kelompok') + ' ditampilkan lagi di ' + J.nama + '.');
+      };
+    });
     c.querySelectorAll('[data-addk]').forEach(b => { b.onclick = () => modalPeserta(null, b.getAttribute('data-addk'), J); });
 
     const paintSum = () => {
@@ -428,6 +440,34 @@
       prev = cur;
     }
     return prev[b.length];
+  }
+
+  // ───────────────────────── Hapus kelompok dari daftar hadir sebuah jenis (v1.8.1) ─────────────────────────
+  /** Kelompok tidak ikut musyawaroh ini → disembunyikan dari daftar hadir jenis J.
+   *  Pesertanya di jenis ini: yang juga ikut musyawaroh lain hanya dikeluarkan dari J; yang hanya ikut J dihapus.
+   *  Riwayat kehadiran lama tidak berubah. Kelompoknya sendiri (dan jenis lain) tidak terpengaruh. */
+  async function hapusKelompok(J, k, d) {
+    if (!k) return;
+    const ps = B.peserta().filter(p => p.kelompokId === k.id && App.ikutJenis(p, J.id));
+    const multi = ps.filter(p => App.pesertaJenis(p).length > 1);
+    const tunggal = ps.filter(p => App.pesertaJenis(p).length <= 1);
+    const ok = await App.confirm({
+      title: 'Hapus ' + k.nama + ' dari ' + J.nama + '?', danger: true, ok: 'Hapus dari daftar',
+      html: 'Kelompok <b>' + esc(k.nama) + '</b> tidak lagi tampil di daftar hadir <b>' + esc(J.nama) + '</b>. Kelompok ini tetap ada di Pengaturan dan di musyawaroh lain.' +
+        (multi.length ? '<br><br>Dikeluarkan dari ' + esc(J.nama) + ' (tetap terdaftar di musyawaroh lain): <b>' + multi.map(p => esc(p.nama)).join(', ') + '</b>' : '') +
+        (tunggal.length ? '<br><br>Peserta yang <b>dihapus</b> (hanya ikut musyawaroh ini): <b>' + tunggal.map(p => esc(p.nama)).join(', ') + '</b>' : '') +
+        '<br><br><span class="muted" style="font-size:13px">Riwayat kehadiran lama tetap tersimpan. Kelompok bisa ditampilkan lagi kapan saja.</span>',
+    });
+    if (!ok) return;
+    if (multi.length) {
+      const items = multi.map(p => ({ id: p.id, jenis: App.pesertaJenis(p).filter(x => x !== J.id).join(',') }));
+      Store.mutate('pesertaJenis', { items: items }, data => { items.forEach(it => { const x = data.peserta.find(y => y.id === it.id); if (x) x.jenis = it.jenis; }); }, { label: 'Keluarkan peserta' });
+    }
+    tunggal.forEach(p => { Store.mutate('pesertaDelete', { id: p.id }, data => { data.peserta = data.peserta.filter(x => x.id !== p.id); }, { label: 'Hapus peserta' }); });
+    if (d && d.st) { ps.forEach(p => { delete d.st[p.id]; }); saveDraft(d); }
+    const list = App.jenisHadir().map(j => (j.id === J.id ? Object.assign({}, j, { sembunyi: Array.from(new Set((j.sembunyi || []).concat(k.id))) }) : j));
+    App.simpanJenisHadir(list, 'Hapus kelompok dari daftar hadir');
+    App.toast(k.nama + ' dihapus dari daftar hadir ' + J.nama + '.');
   }
 
   // ───────────────────────── Ambil peserta dari jenis lain (v1.8) ─────────────────────────

@@ -41,7 +41,7 @@
           '<a class="nav-item" href="#/" data-home style="justify-content:center" title="Tampilan Utama">' + icon('home') + '<span>Tampilan Utama</span></a>' +
           '<button class="nav-item" data-pwa-install hidden style="justify-content:center" title="Instal Aplikasi">' + icon('download') + '<span>Instal Aplikasi</span></button>' +
           '<button class="nav-item" data-logout style="justify-content:center" title="Keluar">' + icon('logout') + '<span>Keluar</span></button>' +
-          '<div class="ver">v1.8.0 · Sangatta Selatan</div></div></aside>' +
+          '<div class="ver">v1.8.1 · Sangatta Selatan</div></div></aside>' +
           '<div class="adm-main"><header class="adm-top">' +
           '<div class="mobile-brand">' + App.logo.html('kiri').replace('logo-circle', 'logo-circle sm') + '</div>' +
           '<div class="crumb"><span class="hide-m">' + icon('landmark', 'sm') + '</span><span class="hide-m">Administrasi Pendidikan</span><span class="hide-m">/</span><b data-title></b></div>' +

@@ -1360,3 +1360,10 @@ body.tbl-seret { cursor: col-resize; }
 }
 .present .jen .note .nt { display: block; }
 .present .jen .note { opacity: 1; }
+
+/* ===== v1.8.1: hapus kelompok dari daftar hadir per jenis ===== */
+.hadir-group .gh .gh-x { width: 34px; height: 34px; color: var(--muted); flex: 0 0 auto; }
+.hadir-group .gh .gh-x:hover { color: var(--err); background: var(--err-bg); }
+.kel-sembunyi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: 14px; font-size: 13px; }
+.kel-sembunyi .muted { display: inline-flex; align-items: center; gap: 6px; }
+.kel-sembunyi .chip { font-size: 13px; padding: 5px 11px; display: inline-flex; align-items: center; gap: 5px; }

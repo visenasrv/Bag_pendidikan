@@ -317,7 +317,7 @@
   App.swrBust = key => App.ls.del('swr_' + key);
 
   // ── Pemeriksa versi server: memperingatkan bila Web App belum di-deploy "Versi baru" ──
-  App.SERVER_MIN = '1.8.0';
+  App.SERVER_MIN = '1.8.1';
   /** v1.6.5: Lap. Evaluasi (Power BI "Publish to web") — tautan dari Pengaturan, atau bawaan */
   App.EVALUASI_BAWAAN = 'https://app.powerbi.com/view?r=eyJrIjoiYzVjNWMzNzUtMzM2MC00ODUyLTlkODMtMWNkNWQ3OTI1NWFkIiwidCI6IjA2Yzg5ZTcyLTM3YzMtNDQyMC1hNTA2LTg4MDM1Yjg5NzUxYyIsImMiOjEwfQ%3D%3D';
   App.evaluasiUrl = function () {
@@ -963,6 +963,24 @@
     return (j && j.nama) || (s && s.jenisNama) || 'Musyawaroh';
   };
   /** Judul PDF/halaman: "Musyawaroh X" → "DAFTAR HADIR MUSYAWAROH X" */
+  /** v1.8.1: kelompok yang ditampilkan di daftar hadir sebuah jenis.
+   *  J.sembunyi = id kelompok yang tidak ikut musyawaroh ini. Kelompok yang masih punya peserta jenis ini tetap tampil. */
+  App.kelompokJenis = function (J) {
+    const B = App.B, hide = (J && J.sembunyi) || [];
+    const ps = B.peserta().filter(p => App.ikutJenis(p, J.id));
+    return B.kelompok().filter(k => k.aktif && (hide.indexOf(k.id) < 0 || ps.some(p => p.kelompokId === k.id)));
+  };
+  /** Simpan daftar jenis ke server (Pengaturan → hadir_jenis) */
+  App.simpanJenisHadir = function (list, label) {
+    const clean = list.map(j => {
+      const o = { id: j.id };
+      ['nama', 'kiriAtas', 'kiri', 'kananAtas', 'kanan', 'namaKiri', 'namaKanan'].forEach(k => { o[k] = String(j[k] || '').trim(); });
+      o.sembunyi = (j.sembunyi || []).filter(Boolean);
+      return o;
+    });
+    App.store.mutate('ubahPengaturan', { hadir_jenis: JSON.stringify(clean) }, d => { d.pengaturan.hadirJenis = clean; }, { label: label || 'Jenis daftar hadir' });
+    return clean;
+  };
   App.judulHadir = nama => 'Daftar Hadir ' + (/^musyawar/i.test(String(nama || '').trim()) ? String(nama).trim() : 'Musyawaroh ' + String(nama || '').trim()).trim();
 
   App.fmtPct = v => (v === null || v === undefined || isNaN(v) ? '—' : (Math.round(v * 10) / 10).toLocaleString('id-ID') + '%');

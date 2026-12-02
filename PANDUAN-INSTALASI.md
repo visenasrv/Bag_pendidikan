@@ -5,19 +5,25 @@ Aplikasi ini terdiri dari dua bagian:
 | Bagian | Berkas | Tempat |
 | --- | --- | --- |
 | **Backend** (server & database) | `Kode.gs` | Google Apps Script, menempel di Google Spreadsheet |
-| **Frontend** (tampilan) | isi `musyawaroh-pelaporan.zip` (pasang baru) atau `musyawaroh-pelaporan-update-v1.8.0.zip` (update) | GitHub Pages |
+| **Frontend** (tampilan) | isi `musyawaroh-pelaporan.zip` (pasang baru) atau `musyawaroh-pelaporan-update-v1.8.1.zip` (update) | GitHub Pages |
 
 Kerjakan berurutan: **Bagian A → B → C**. Perkiraan waktu ±30 menit.
 
-> **Sudah memakai aplikasi ini sebelumnya?** Langsung ke **Bagian U — Update ke v1.8.0** di bawah. Tidak perlu memasang ulang dari awal, dan data tidak berubah.
+> **Sudah memakai aplikasi ini sebelumnya?** Langsung ke **Bagian U — Update ke v1.8.1** di bawah. Tidak perlu memasang ulang dari awal, dan data tidak berubah.
 
 ---
 
-## U. UPDATE KE v1.8.0 (untuk aplikasi yang sudah berjalan)
+## U. UPDATE KE v1.8.1 (untuk aplikasi yang sudah berjalan)
 
-v1.8.0 mengubah **backend dan frontend** — kerjakan **U1** lalu **U2**. Data lama tidak berubah.
+v1.8.1 mengubah **backend dan frontend** — kerjakan **U1** lalu **U2**. Data lama tidak berubah. (Langkah ini sudah mencakup v1.8.0.)
 
-**Yang baru di v1.8.0**
+**Yang baru di v1.8.1**
+- **Kelompok bisa dihapus dari daftar hadir** sebuah jenis musyawaroh (untuk musyawaroh tanpa kelompok/pengurus tertentu): tekan ikon 🗑 di kanan judul kelompok.
+  - Hanya berlaku untuk jenis yang sedang dibuka — kelompoknya tetap ada di Pengaturan dan di musyawaroh lain.
+  - Bila kelompok itu punya peserta di jenis ini: peserta yang juga ikut musyawaroh lain hanya **dikeluarkan** dari jenis ini; peserta yang hanya ikut jenis ini **dihapus**. Namanya disebutkan di kotak konfirmasi. Riwayat kehadiran lama tetap tersimpan.
+  - Kelompok yang dihapus muncul di bawah daftar sebagai **"Tidak ikut …"** — ketuk namanya untuk menampilkannya lagi.
+
+**Isi v1.8.0**
 1. **Jenis daftar hadir** — untuk beberapa musyawaroh dengan peserta berbeda.
    - Di atas halaman **Daftar Hadir** ada pilihan jenis, mis. **Musyawaroh PPG Desa** | **Musyawaroh 2**. Peserta, draf isian, dan tombol **Simpan Sesi** terpisah per jenis.
    - **Semua peserta & sesi lama otomatis masuk jenis pertama.**
@@ -32,15 +38,15 @@ v1.8.0 mengubah **backend dan frontend** — kerjakan **U1** lalu **U2**. Data l
 3. `config.js` sudah berisi alamat Apps Script Anda — ikut disalin, tidak perlu diubah.
 
 ### U1. Backend
-1. Ganti seluruh isi `Kode.gs` dengan **v1.8.0** → **Ctrl + S**.
+1. Ganti seluruh isi `Kode.gs` dengan **v1.8.1** → **Ctrl + S**.
 2. **Terapkan → Kelola deployment → ✏️ Edit → Versi: *Versi baru* → Terapkan.** (Alamat /exec tetap sama.)
 3. Kolom baru (**Jenis** di tab Peserta, **Jenis & JenisNama** di tab Kehadiran) dibuat otomatis — tidak perlu menjalankan `setupAwal()`.
 
 ### U2. Frontend
-1. Salin isi **`musyawaroh-pelaporan-update-v1.8.0.zip`** ke folder repo Anda (termasuk `config.js`) dan pilih **Ganti file**.
-2. `git add .` → `git commit -m "Update v1.8.0"` → `git push`, tunggu 1–2 menit. HP yang sudah memasang aplikasi akan menampilkan **Versi baru tersedia → Muat ulang** (di browser biasa: **Ctrl + Shift + R**).
+1. Salin isi **`musyawaroh-pelaporan-update-v1.8.1.zip`** ke folder repo Anda (termasuk `config.js`) dan pilih **Ganti file**.
+2. `git add .` → `git commit -m "Update v1.8.1"` → `git push`, tunggu 1–2 menit. HP yang sudah memasang aplikasi akan menampilkan **Versi baru tersedia → Muat ulang** (di browser biasa: **Ctrl + Shift + R**).
 
-> Kerjakan U1 dulu baru U2. Bila frontend terpasang sebelum server, akan muncul peringatan *"Server belum diperbarui (butuh 1.8.0)"* sampai Kode.gs v1.8.0 diterapkan.
+> Kerjakan U1 dulu baru U2. Bila frontend terpasang sebelum server, akan muncul peringatan *"Server belum diperbarui (butuh 1.8.1)"* sampai Kode.gs v1.8.1 diterapkan.
 
 ### Cara memasang aplikasi (bagikan ke pengguna)
 Alamat: **https://visenasrv.github.io/Bag_pendidikan**
